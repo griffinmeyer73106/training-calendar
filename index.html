@@ -246,6 +246,22 @@ form h3{grid-column:1/-1;font-size:30px;text-transform:uppercase}
    <div class="presets" id="presets"></div>
    <p class="note">A safe pace is 1–1.5 lb a week. Check with a doctor before starting a new exercise plan.</p>
   </div>
+  <div class="panel" id="syncP" hidden>
+   <h3>Family sync</h3>
+   <div id="syncOut">
+    <p class="stat" style="font-weight:500">Sign in to save progress online and see it from any phone or computer.</p>
+    <div class="btns">
+     <input type="email" id="sbEmail" autocomplete="email" placeholder="Email" aria-label="Email">
+     <input type="password" id="sbPass" autocomplete="current-password" placeholder="Password" aria-label="Password">
+     <button id="sbIn" class="pri">Sign in</button>
+    </div>
+   </div>
+   <div id="syncIn" hidden>
+    <p class="stat" id="sbWho"></p>
+    <button id="sbOut" style="width:100%">Sign out</button>
+   </div>
+   <p class="note" id="sbNote"></p>
+  </div>
   <div class="panel">
    <h3>On his phone</h3>
    <div class="btns">
@@ -310,10 +326,12 @@ const mins=a=>a.reduce((s,i)=>s+(+i.min||0),0);
 
 let items={};const off=new Set();let view=new Date();view.setDate(1);let editing=null,undo=null,col=null,first=true;
 const LS="trainingcal.v1";
+let sb=null,sbUser=null,pushT=null,applying=false;
 try{$("hide").checked=localStorage.getItem(LS+".hide")==="1"}catch(e){}
 $("pStart").value=ymd(monday(new Date()));
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(LS+"."+k))??d}catch(e){return d}};
-const lsSet=(k,v)=>{try{localStorage.setItem(LS+"."+k,JSON.stringify(v))}catch(e){}};
+const SYNCED=["weights","habits","waist","miles"];
+const lsSet=(k,v)=>{try{localStorage.setItem(LS+"."+k,JSON.stringify(v))}catch(e){}if(SYNCED.includes(k))schedulePush()};
 let W=lsGet("weights",{}),H=lsGet("habits",{}),WA=lsGet("waist",{});
 $("wDate").value=ymd(new Date());
 const fmtD=s=>parse(s).toLocaleDateString(undefined,{month:"short",day:"numeric"});
@@ -395,7 +413,7 @@ function quote(){
  const day=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())/864e5);
  $("qText").textContent=QUOTES[day%QUOTES.length];$("quote").hidden=false}
 
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}schedulePush()};
 const note=t=>$("store").textContent=t;
 async function put(it){items[it.id]=it;render();if(col){try{await col.doc(it.id).set(it)}catch(e){note("Couldn't save to your account. Try again.")}}else saveLocal()}
 async function del(id){delete items[id];render();if(col){try{await col.doc(id).delete()}catch(e){note("Couldn't delete from your account.")}}else saveLocal()}
@@ -481,9 +499,7 @@ $("restore").onclick=()=>$("restoreF").click();
 $("restoreF").onchange=async()=>{const f=$("restoreF").files[0];$("restoreF").value="";if(!f)return;
  try{const d=JSON.parse(await f.text());if(d.app!=="chop-185")throw 0;
   const prev={sessions:items,weights:W,habits:H,waist:WA,miles:lsGet("miles",[])};
-  const apply=x=>{items=x.sessions||{};W=x.weights||{};H=x.habits||{};WA=x.waist||{};lsSet("weights",W);lsSet("habits",H);lsSet("waist",WA);lsSet("miles",x.miles||[]);
-   if(col)Object.values(items).forEach(i=>col.doc(i.id).set(i).catch(()=>{}));else saveLocal();render();weights();habits();waist()};
-  apply(d);toast("Restored backup from "+new Date(d.savedAt).toLocaleDateString(),()=>apply(prev))}
+  applyState(d);toast("Restored backup from "+new Date(d.savedAt).toLocaleDateString(),()=>applyState(prev))}
  catch(e){$("bkNote").textContent="That file isn’t a backup from this site."}};
 // home screen app
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
@@ -494,6 +510,49 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("inst
 $("install").onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").hidden=true};
 if("serviceWorker" in navigator&&location.protocol==="https:"&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});
 weights();habits();waist();quote();
+
+// ---- Family sync (Supabase) ----
+// Fill these in from Supabase: Project Settings > API. The anon/publishable key is meant to be public.
+const SB_URL="";
+const SB_KEY="";
+function applyState(x,quiet){items=x.sessions||{};W=x.weights||{};H=x.habits||{};WA=x.waist||{};
+ lsSet("weights",W);lsSet("habits",H);lsSet("waist",WA);lsSet("miles",x.miles||[]);
+ if(col)Object.values(items).forEach(i=>col.doc(i.id).set(i).catch(()=>{}));else saveLocal();render();weights();habits();waist()}
+function snapshot(){return{sessions:items,weights:W,habits:H,waist:WA,miles:lsGet("miles",[])}}
+function schedulePush(){if(applying)return;lsSetRaw("dirty",true);if(!sbUser)return;clearTimeout(pushT);pushT=setTimeout(push,800)}
+function lsSetRaw(k,v){try{localStorage.setItem(LS+"."+k,JSON.stringify(v))}catch(e){}}
+const sbNote=t=>$("sbNote").textContent=t;
+async function push(){if(!sbUser)return;
+ const {error}=await sb.from("progress").upsert({id:"chop",data:snapshot(),updated_at:new Date().toISOString(),updated_by:sbUser.email});
+ if(error){sbNote("Couldn’t sync just now — changes are saved on this device and will sync when online.");return}
+ lsSetRaw("dirty",false);lsSetRaw("synced",true);sbNote("Synced "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}))}
+async function pull(){if(!sbUser)return;
+ if(lsGet("dirty",false)&&lsGet("synced",false)){await push();return}
+ const {data,error}=await sb.from("progress").select("data,updated_at,updated_by").eq("id","chop").maybeSingle();
+ if(error){sbNote("Couldn’t reach the sync server. Working offline.");return}
+ if(!data){await push();return}
+ let st=data.data||{};
+ if(!lsGet("synced",false)){const l=snapshot();
+  st={sessions:{...l.sessions,...st.sessions},weights:{...l.weights,...st.weights},habits:{...l.habits,...st.habits},waist:{...l.waist,...st.waist},miles:[...new Set([...(l.miles||[]),...(st.miles||[])])]}}
+ applying=true;try{applyState(st)}finally{applying=false}
+ lsSetRaw("dirty",false);if(!lsGet("synced",false)){lsSetRaw("synced",true);await push()}
+ else sbNote("Up to date · last change "+new Date(data.updated_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+(data.updated_by?" by "+data.updated_by:""))}
+function showSync(){$("syncOut").hidden=!!sbUser;$("syncIn").hidden=!sbUser;if(sbUser)$("sbWho").textContent="Signed in as "+sbUser.email}
+if(SB_URL&&SB_KEY){$("syncP").hidden=false;sbNote("Loading…");
+ const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
+ sc.onerror=()=>sbNote("Sync is unavailable offline. Progress still saves on this device.");
+ sc.onload=async()=>{sb=window.supabase.createClient(SB_URL,SB_KEY);
+  const {data}=await sb.auth.getSession();sbUser=data.session?.user||null;showSync();
+  if(sbUser)pull();else sbNote("");
+  sb.auth.onAuthStateChange((ev,ses)=>{const was=sbUser;sbUser=ses?.user||null;showSync();if(sbUser&&!was)pull()})};
+ document.head.appendChild(sc);
+ $("sbIn").onclick=async()=>{const email=$("sbEmail").value.trim(),password=$("sbPass").value;if(!sb||!email||!password)return;sbNote("Signing in…");
+  const {error}=await sb.auth.signInWithPassword({email,password});if(error)sbNote("Sign-in failed: "+error.message);else $("sbPass").value=""};
+ $("sbPass").onkeydown=e=>{if(e.key==="Enter")$("sbIn").click()};
+ $("sbOut").onclick=async()=>{await sb.auth.signOut();sbUser=null;showSync();sbNote("Signed out. Progress on this device stays here.")};
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull()});
+ setInterval(()=>{if(document.visibilityState==="visible")pull()},60000);
+}
 $("tUndo").onclick=()=>{$("toast").hidden=true;undo&&undo();undo=null};
 document.addEventListener("keydown",e=>{if($("dlg").open||e.target.matches("input,textarea,select"))return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click();if(e.key==="n")openForm()});
 
