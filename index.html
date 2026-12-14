@@ -217,10 +217,11 @@ function render(){
  Object.values(by).forEach(a=>a.sort((x,y)=>(x.ts||0)-(y.ts||0)));
  $("mLabel").textContent=view.toLocaleDateString(undefined,{month:"long",year:"numeric"});
  const td=ymd(new Date()),hide=$("hide").checked;
- const mEnd=new Date(view.getFullYear(),view.getMonth()+1,0);
+ const mEnd=new Date(view.getFullYear(),view.getMonth()+1,1);
+ const now=new Date(),cur=view.getFullYear()===now.getFullYear()&&view.getMonth()===now.getMonth();
  let h="";
- for(let w=monday(view);w<=mEnd;w=addDays(w,7)){
-  const days=[...Array(7)].map((_,k)=>addDays(w,k)).filter(d=>d.getMonth()===view.getMonth());
+ for(let w=monday(view);w<mEnd;w=addDays(w,7)){
+  const days=[...Array(7)].map((_,k)=>addDays(w,k)).filter(d=>d.getMonth()===view.getMonth()&&(ymd(d)>=td||!cur));
   const all=days.flatMap(d=>by[ymd(d)]||[]).filter(i=>i.type!=="rest");
   const rows=days.filter(d=>!hide||by[ymd(d)]||ymd(d)===td).map(d=>{const s=ymd(d),ev=by[s]||[];
    return `<div class="r${s===td?" today":s<td?" past":""}" id="d-${s}"><div class="d"><span class="dn">${d.getDate()}</span><span class="dw">${d.toLocaleDateString(undefined,{weekday:"short"})}</span></div><div class="ss">${ev.length?ev.map(sess).join(""):`<span class="none">${s===td?"Nothing yet today":s<td?"—":"Open"}</span>`}</div><button class="plus" data-a="${s}" aria-label="Add session on ${d.toDateString()}">+</button></div>`}).join("");
