@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Charlie “Chop” Meyer’s Training Calendar</title>
 <meta name="claude:search" content="A weight-loss training planner: log weigh-ins and watch a chart move toward a goal weight, follow a 12-week plan of walks, strength and cardio laid out as rows of dates, and tick off daily habits. A motivational quote pops up each day. Like a fitness log, weight tracker or coach's training schedule.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#141516">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chop 185">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -125,6 +133,32 @@ form h3{grid-column:1/-1;font-size:30px;text-transform:uppercase}
 .quote #qText{margin:0;font:700 clamp(22px,3vw,28px)/1.12 "Barlow Condensed",sans-serif;text-transform:uppercase}
 .quote #qX{position:absolute;top:8px;right:8px;width:44px;padding:0;border:0;background:#0000;color:#fff;font-size:28px;line-height:1;border-radius:50%}
 .quote #qX:hover{background:#ffffff22}
+.miles{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.mi{flex:1 1 0;min-width:64px;text-align:center;border-radius:12px;padding:8px 4px;background:var(--soft);color:var(--mut)}
+.mi b{display:block;font:800 24px/1 "Barlow Condensed",sans-serif}
+.mi span{font-size:12px;font-weight:600}
+.mi.hit{background:var(--red);color:#fff}
+.rc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}
+.rc b{display:block;font:800 30px/1 "Barlow Condensed",sans-serif}
+.rc b.good{color:var(--red)}
+.rc span{font-size:13px;color:var(--mut);font-weight:600}
+.panel.monday{border:2px solid var(--red)}
+.guide{margin:0;padding-inline-start:20px;font-size:15px}
+.guide li{margin:7px 0}
+.guide b{font-weight:700}
+.wrow{display:flex;gap:8px;margin-bottom:10px}
+.wrow input{flex:1}
+.stat{font-weight:600;margin:0 0 8px}
+.stat b{color:var(--red)}
+.btns{display:grid;gap:8px}
+.party{position:fixed;inset:0;z-index:60;background:#141516f2;color:#fff;display:grid;place-items:center;text-align:center;padding:24px;overflow:hidden}
+.party h2{font-size:clamp(56px,14vw,140px);font-weight:800;text-transform:uppercase;line-height:.9;color:#fff}
+.party h2 em{font-style:normal;color:var(--red)}
+.party p{font-size:clamp(18px,2.5vw,24px);font-weight:600;max-width:28em;margin:18px auto 26px;color:#d9dadb}
+.party button{min-width:200px}
+.cf{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){.cf{display:none}}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -151,6 +185,7 @@ form h3{grid-column:1/-1;font-size:30px;text-transform:uppercase}
     <div class="wf"><input type="number" id="wIn" step="0.1" min="80" max="400" inputmode="decimal" placeholder="Weight (lb)" aria-label="Weight in pounds"><input type="date" id="wDate" aria-label="Weigh-in date"><button id="wLog" class="pri">Log weigh-in</button></div>
    </div>
    <p class="pace" id="wPace"></p>
+   <div class="miles" id="miles"></div>
    <svg id="wChart" role="img" aria-label="Weight over time toward the 185 lb goal"></svg>
    <div class="wlist" id="wList"></div>
   </div>
@@ -174,6 +209,18 @@ form h3{grid-column:1/-1;font-size:30px;text-transform:uppercase}
    <div class="streak" id="streak"></div>
    <p class="note">A day counts toward the streak when 3 of the 4 are checked.</p>
   </div>
+  <div class="panel" id="recapP">
+   <h3 id="recapH">Last week’s recap</h3>
+   <div class="rc" id="recap"></div>
+   <p class="note" id="recapN"></p>
+  </div>
+  <div class="panel">
+   <h3>Waist</h3>
+   <div class="wrow"><input type="number" id="waIn" step="0.25" min="20" max="80" inputmode="decimal" placeholder="Inches" aria-label="Waist in inches"><button id="waLog" class="pri">Log</button></div>
+   <p class="stat" id="waStat"></p>
+   <div class="wlist" id="waList"></div>
+   <p class="note">Measure once a week around the belly button, first thing in the morning. When the scale stalls, the tape often keeps moving.</p>
+  </div>
   <div class="panel">
    <h3>This week</h3>
    <p id="wkSum" style="margin:0 0 8px;font-weight:600"></p>
@@ -181,11 +228,35 @@ form h3{grid-column:1/-1;font-size:30px;text-transform:uppercase}
    <p class="note">Faint bar is planned minutes, solid is done.</p>
   </div>
   <div class="panel">
+   <h3>Eating guide</h3>
+   <ol class="guide">
+    <li><b>Half the plate vegetables</b> or salad, at lunch and dinner.</li>
+    <li><b>A palm of protein</b> every meal: chicken, fish, eggs, lean beef, Greek yogurt.</li>
+    <li><b>A fist of carbs</b>, like rice, potatoes or bread, not a heap.</li>
+    <li><b>Drink water</b> or zero-calorie drinks. Beer and soda count as food.</li>
+    <li><b>Kitchen closes at 8 pm.</b></li>
+    <li><b>Weekends count.</b> Same rules on Saturday.</li>
+   </ol>
+   <p class="note">Eating about 500 fewer calories a day than he burns is roughly 1 lb lost a week.</p>
+  </div>
+  <div class="panel">
    <h3>The 12-week plan</h3>
    <p style="margin:0 0 12px;font-size:15px">Three short strength days, walking most days and one harder cardio day. Walks get 5 minutes longer every 4 weeks. Food does most of the work, so pair it with the daily habits.</p>
    <label style="margin-bottom:12px">Start the week of<input type="date" id="pStart"></label>
    <div class="presets" id="presets"></div>
    <p class="note">A safe pace is 1–1.5 lb a week. Check with a doctor before starting a new exercise plan.</p>
+  </div>
+  <div class="panel">
+   <h3>On his phone</h3>
+   <div class="btns">
+    <button id="install" class="pri" hidden>Install as an app</button>
+    <p id="iosTip" class="stat" hidden>On iPhone: tap the Share button, then “Add to Home Screen”.</p>
+    <p id="gotApp" class="stat" hidden>Running as an app. <b>Nice.</b></p>
+    <button id="backup">Back up progress</button>
+    <button id="restore">Restore from backup</button>
+    <input type="file" id="restoreF" accept=".json,application/json" hidden>
+   </div>
+   <p class="note" id="bkNote">Progress lives on this device only. Back up every few weeks and keep the file somewhere safe, like email or cloud storage.</p>
   </div>
  </aside>
 </main>
@@ -209,6 +280,8 @@ form h3{grid-column:1/-1;font-size:30px;text-transform:uppercase}
  </form>
 </dialog>
 
+<div class="party" id="party" hidden role="dialog" aria-modal="true" aria-labelledby="pH"><div><h2 id="pH"></h2><p id="pP"></p><button class="pri" id="pX">Keep going</button></div></div>
+
 <div class="quote" id="quote" hidden role="status"><p class="ql">Today’s quote</p><p id="qText"></p><button id="qX" aria-label="Close quote">×</button></div>
 
 <div class="toast" id="toast" hidden><span id="tMsg"></span><button id="tUndo">Undo</button></div>
@@ -220,7 +293,8 @@ const TY=Object.fromEntries(TYPES.map(t=>[t[0],t]));
 const PRESETS=[
  {name:"Road to 185",d:"12 weeks · 7 sessions a week, 20–60 minutes each",weeks:12,grow:5,w:[[0,"str","Strength A: squats, push-ups, rows",35,"Moderate"],[1,"run","Brisk walk",40,"Easy"],[2,"str","Strength B: lunges, presses, planks",35,"Moderate"],[3,"ride","Cardio intervals: bike or incline walk",30,"Hard"],[4,"str","Strength A: squats, push-ups, rows",35,"Moderate"],[5,"run","Long walk",60,"Easy"],[6,"mob","Stretch and easy walk",20,"Easy"]]}
 ];
-const START=203,GOAL=185;
+const START=203,GOAL=185,MILES=[200,195,190,185];
+const PARTY={200:["Under <em>200</em>","First milestone down. One-ninety-something looks good on you."],195:["<em>195</em> and falling","Halfway there. Eight down, ten to go."],190:["<em>190</em> broken","Five more pounds. The finish line is in sight."],185:["<em>185.</em> Goal.","Charlie “Chop” Meyer did it. Every walk, every rep, every early night counted."]};
 const HABITS=["Walked 30+ minutes or 8,000 steps","Protein with every meal","No soda, juice or beer","Done eating by 8 pm"];
 const QUOTES=["Every pound starts with one good day. Make today that day.","You don’t have to be extreme. You just have to be consistent.","The scale is a compass, not a judge.","Small steps every day beat big plans someday.","Discipline is choosing what you want most over what you want now.","You’re not starting over. You’re starting stronger.","Show up today. Tomorrow will thank you.","Progress, not perfection.","The hardest part is lacing up. You’ve got this.","Strong is built one rep at a time.","A walk counts. Every walk counts.","Eat like you love your future self.","Don’t count the days. Make the days count.","Sweat now, smile on the scale later.","One meal doesn’t ruin you and one meal doesn’t fix you. Keep going.","Your only competition is who you were yesterday.","Feel the burn, trust the process.","Champions are made on the days nobody is watching.","Motivation gets you started. Habit keeps you going.","Eighteen pounds is just eighteen good weeks of one pound at a time.","Get up. Get moving. Get closer.","Tough days build tough people.","Earn the rest day.","Drink the water. Take the walk. Skip the seconds.","You didn’t come this far to only come this far.","Hungry for results? Feed the habits.","The plan works when you work the plan.","Today’s choices are tomorrow’s results.","Stronger than yesterday, lighter than last week.","Nobody regrets a workout.","Chop wood, carry water, hit the goal.","Lighter, faster, stronger — one day at a time.","It’s not a diet, it’s a direction.","Be stubborn about the goal and flexible about the method.","Good things come to those who sweat.","Every step on the walk is a step closer to 185.","Win the morning, win the day.","Make it a streak worth bragging about.","The body achieves what the mind believes.","Done is better than perfect. Go get it done.","When you feel like quitting, remember why you started.","No shortcuts. Just keep stacking good days."];
 const CK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -240,7 +314,7 @@ try{$("hide").checked=localStorage.getItem(LS+".hide")==="1"}catch(e){}
 $("pStart").value=ymd(monday(new Date()));
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(LS+"."+k))??d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(LS+"."+k,JSON.stringify(v))}catch(e){}};
-let W=lsGet("weights",{}),H=lsGet("habits",{});
+let W=lsGet("weights",{}),H=lsGet("habits",{}),WA=lsGet("waist",{});
 $("wDate").value=ymd(new Date());
 const fmtD=s=>parse(s).toLocaleDateString(undefined,{month:"short",day:"numeric"});
 const r1=n=>Math.round(n*10)/10;
@@ -262,6 +336,9 @@ function weights(){
  else if(slope!==null){pace.textContent="Weight has been flat over the last few weeks. Tighten up the daily habits — food is the lever."}
  else pace.textContent=e.length?"Keep weighing in each morning. After a week you’ll see your pace and a goal date.":"Log a weigh-in each morning, same time, before breakfast. At 1–1.5 lb a week, 185 is about 12–18 weeks away.";
  // list
+ const low=e.length?Math.min(...e.map(x=>x[1])):START;
+ $("miles").innerHTML=MILES.map(m=>`<div class="mi${low<=m?" hit":""}"><b>${m}</b><span>${low<=m?"Done":"lb"}</span></div>`).join("");
+ recap();
  $("wList").innerHTML=e.slice(-6).reverse().map(([d,v])=>`<span class="wl">${esc(fmtD(d))} · ${r1(v)} lb<button data-w="${esc(d)}" aria-label="Delete weigh-in on ${esc(fmtD(d))}">×</button></span>`).join("");
  draw(e);
 }
@@ -288,7 +365,31 @@ function habits(){
  const ok=d=>(H[d]||[]).filter(Boolean).length>=3;
  let n=0,d=new Date();if(!ok(ymd(d)))d=addDays(d,-1);while(ok(ymd(d))){n++;d=addDays(d,-1)}
  $("streak").textContent=n?n+"-day streak":"Start a streak today";
+ recap();
 }
+function recap(){
+ const ws=monday(new Date()),a=addDays(ws,-7),days=[...Array(7)].map((_,k)=>ymd(addDays(a,k))),A=days[0],Z=days[6];
+ const e=Object.entries(W).map(([d,v])=>[d,+v]).sort((x,y)=>x[0]<y[0]?-1:1);
+ const before=e.filter(x=>x[0]<A).at(-1),inWk=e.filter(x=>x[0]>=A&&x[0]<=Z);
+ let ch=null;if(inWk.length){const base=before?before[1]:inWk[0][1];ch=r1(inWk.at(-1)[1]-base)}
+ const hd=days.filter(d=>(H[d]||[]).filter(Boolean).length>=3).length;
+ const ss=Object.values(items).filter(i=>days.includes(i.date)&&i.type!=="rest");
+ $("recap").innerHTML=`<div><b class="${ch!==null&&ch<0?"good":""}">${ch===null?"—":(ch>0?"+":ch<0?"−":"")+Math.abs(ch)}</b><span>lb change</span></div><div><b class="${hd>=5?"good":""}">${hd}/7</b><span>habit days</span></div><div><b class="${ss.length&&ss.filter(i=>i.done).length===ss.length?"good":""}">${ss.filter(i=>i.done).length}/${ss.length}</b><span>workouts</span></div>`;
+ const mon=new Date().getDay()===1;$("recapP").classList.toggle("monday",mon);
+ $("recapH").textContent=mon?"New week: last week’s recap":"Last week’s recap";
+ $("recapN").textContent=parse(A).toLocaleDateString(undefined,{month:"short",day:"numeric"})+" – "+parse(Z).toLocaleDateString(undefined,{month:"short",day:"numeric"})+(ch!==null&&ch<0?". Down is good — keep stacking weeks like that.":hd>=5?". Habits were strong. The scale will catch up.":".");
+}
+function waist(){
+ const e=Object.entries(WA).map(([d,v])=>[d,+v]).sort((x,y)=>x[0]<y[0]?-1:1);
+ $("waStat").innerHTML=e.length?`Latest ${e.at(-1)[1]} in${e.length>1?` · <b>${r1(e.at(-1)[1]-e[0][1])>0?"+":""}${r1(e.at(-1)[1]-e[0][1])} in</b> since ${esc(fmtD(e[0][0]))}`:""}`:"No measurements yet.";
+ $("waList").innerHTML=e.slice(-4).reverse().map(([d,v])=>`<span class="wl">${esc(fmtD(d))} · ${v} in<button data-wa="${esc(d)}" aria-label="Delete waist on ${esc(fmtD(d))}">×</button></span>`).join("");
+}
+function party(m){
+ const [h,t]=PARTY[m];$("pH").innerHTML=h;$("pP").textContent=t;const pt=$("party");
+ pt.querySelectorAll(".cf").forEach(x=>x.remove());
+ const cols=["#e4002b","#fff","#2f6bff","#f0a500","#00a7b5"];
+ for(let i=0;i<70;i++){const c=document.createElement("i");c.className="cf";c.style.left=Math.random()*100+"%";c.style.background=cols[i%cols.length];c.style.animationDuration=(2.5+Math.random()*2.5)+"s";c.style.animationDelay=(Math.random()*1.5)+"s";pt.appendChild(c)}
+ pt.hidden=false;$("pX").focus()}
 function quote(){
  const td=ymd(new Date());if(lsGet("quote","")===td)return;
  const day=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())/864e5);
@@ -328,6 +429,7 @@ function render(){
  const per=TYPES.filter(t=>t[0]!=="rest").map(t=>{const p=wi.filter(i=>i.type===t[0]);return[t,mins(p),mins(p.filter(i=>i.done))]}).filter(x=>x[1]);
  const max=Math.max(1,...per.map(x=>x[1]));
  $("wkRows").innerHTML=per.length?per.map(([t,pm,d])=>`<div class="row"><span>${t[1]}</span><div class="track"><i style="width:${pm/max*100}%;background:${t[2]}"></i><i style="width:${d/max*100}%;background:${t[2]}"></i></div><span>${d}/${pm}m</span></div>`).join(""):`<p class="note" style="margin:0">No sessions this week yet.</p>`;
+ recap();
  if(first){first=false;const t=$("d-"+td);if(t&&t.getBoundingClientRect().top>innerHeight*.7)t.scrollIntoView({block:"center"})}
 }
 
@@ -361,12 +463,37 @@ $("presets").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;const
  for(let w=0;w<p.weeks;w++)p.w.forEach(([o,type,title,min,int],j)=>{const it={id:uid(),date:ymd(addDays(m,w*7+o)),type,title,min:min?min+Math.floor(w/4)*p.grow*(type==="run"?1:0):0,int,notes:"",done:false,ts:Date.now()+w*10+j};added.push(it);put(it)});
  view=new Date(m.getFullYear(),m.getMonth(),1);render();
  toast("Added "+p.name+" ("+added.length+" sessions)",()=>added.forEach(i=>del(i.id)))};
-$("wLog").onclick=()=>{const v=+$("wIn").value,d=$("wDate").value||ymd(new Date());if(!(v>=80&&v<=400)){$("wIn").focus();return}const old=W[d];W={...W,[d]:r1(v)};lsSet("weights",W);$("wIn").value="";weights();toast("Logged "+r1(v)+" lb for "+fmtD(d),()=>{if(old)W[d]=old;else delete W[d];lsSet("weights",W);weights()})};
+$("wLog").onclick=()=>{const v=+$("wIn").value,d=$("wDate").value||ymd(new Date());if(!(v>=80&&v<=400)){$("wIn").focus();return}const old=W[d];W={...W,[d]:r1(v)};lsSet("weights",W);$("wIn").value="";weights();
+ const seen=lsGet("miles",[]),newHit=MILES.filter(m=>v<=m&&!seen.includes(m));if(newHit.length){lsSet("miles",[...seen,...newHit]);party(Math.min(...newHit));return}toast("Logged "+r1(v)+" lb for "+fmtD(d),()=>{if(old)W[d]=old;else delete W[d];lsSet("weights",W);weights()})};
 $("wIn").onkeydown=e=>{if(e.key==="Enter")$("wLog").click()};
 $("wList").onclick=e=>{const b=e.target.closest("[data-w]");if(!b)return;const d=b.dataset.w,old=W[d];delete W[d];lsSet("weights",W);weights();toast("Deleted weigh-in for "+fmtD(d),()=>{W[d]=old;lsSet("weights",W);weights()})};
 $("habits").onchange=e=>{const i=+e.target.dataset.h,td=ymd(new Date()),t=[...(H[td]||[])];t[i]=e.target.checked;H={...H,[td]:t};lsSet("habits",H);habits()};
 $("qX").onclick=()=>{$("quote").hidden=true;lsSet("quote",ymd(new Date()))};
-weights();habits();quote();
+$("pX").onclick=()=>{$("party").hidden=true};
+$("party").onkeydown=e=>{if(e.key==="Escape")$("party").hidden=true};
+$("waLog").onclick=()=>{const v=+$("waIn").value,d=ymd(new Date());if(!(v>=20&&v<=80)){$("waIn").focus();return}const old=WA[d];WA={...WA,[d]:Math.round(v*4)/4};lsSet("waist",WA);$("waIn").value="";waist();toast("Logged waist "+WA[d]+" in",()=>{if(old)WA[d]=old;else delete WA[d];lsSet("waist",WA);waist()})};
+$("waIn").onkeydown=e=>{if(e.key==="Enter")$("waLog").click()};
+$("waList").onclick=e=>{const b=e.target.closest("[data-wa]");if(!b)return;const d=b.dataset.wa,old=WA[d];delete WA[d];lsSet("waist",WA);waist();toast("Deleted waist for "+fmtD(d),()=>{WA[d]=old;lsSet("waist",WA);waist()})};
+// backup and restore
+$("backup").onclick=()=>{const data={app:"chop-185",version:1,savedAt:new Date().toISOString(),sessions:items,weights:W,habits:H,waist:WA,miles:lsGet("miles",[])};
+ try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));a.download="chop-185-backup-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$("bkNote").textContent="Backup saved to your downloads. Email it to yourself or put it in cloud storage."}catch(e){$("bkNote").textContent="This browser blocked the download."}};
+$("restore").onclick=()=>$("restoreF").click();
+$("restoreF").onchange=async()=>{const f=$("restoreF").files[0];$("restoreF").value="";if(!f)return;
+ try{const d=JSON.parse(await f.text());if(d.app!=="chop-185")throw 0;
+  const prev={sessions:items,weights:W,habits:H,waist:WA,miles:lsGet("miles",[])};
+  const apply=x=>{items=x.sessions||{};W=x.weights||{};H=x.habits||{};WA=x.waist||{};lsSet("weights",W);lsSet("habits",H);lsSet("waist",WA);lsSet("miles",x.miles||[]);
+   if(col)Object.values(items).forEach(i=>col.doc(i.id).set(i).catch(()=>{}));else saveLocal();render();weights();habits();waist()};
+  apply(d);toast("Restored backup from "+new Date(d.savedAt).toLocaleDateString(),()=>apply(prev))}
+ catch(e){$("bkNote").textContent="That file isn’t a backup from this site."}};
+// home screen app
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+let deferred=null;
+if(standalone)$("gotApp").hidden=false;
+else if(/iPhone|iPad|iPod/.test(navigator.userAgent))$("iosTip").hidden=false;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
+$("install").onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").hidden=true};
+if("serviceWorker" in navigator&&location.protocol==="https:"&&!/claude/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});
+weights();habits();waist();quote();
 $("tUndo").onclick=()=>{$("toast").hidden=true;undo&&undo();undo=null};
 document.addEventListener("keydown",e=>{if($("dlg").open||e.target.matches("input,textarea,select"))return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click();if(e.key==="n")openForm()});
 
